@@ -6,6 +6,7 @@ import { useMeridian } from "@/lib/meridian/store";
 const NAV = [
   { to: "/", label: "Deck" },
   { to: "/lab", label: "Lab" },
+  { to: "/calibration", label: "Calibration" },
   { to: "/ledger", label: "Ledger" },
   { to: "/kit", label: "Kit" },
   { to: "/roadmap", label: "Versions" },

@@ -71,7 +71,12 @@ export function armScenario(id: string): SimState {
     case "filter-load":
       return { ...state, hepaDpPa: 410, hepaLoadPaPerMin: 8 };
     case "probe-drift":
-      return { ...state, witnessBiasPa: 14, witnessReportedPa: state.zones.highcare.pressurePa + 14 };
+      return {
+        ...state,
+        witnessBiasPa: 14,
+        witnessReportedPa: state.zones.highcare.pressurePa + 14,
+        witnessRawPa: state.zones.highcare.pressurePa + 14,
+      };
     case "witness-dark":
       return { ...state, witnessOnline: false };
     case "monsoon":

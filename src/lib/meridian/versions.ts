@@ -49,7 +49,7 @@ export const VERSIONS: VersionSpec[] = [
   {
     id: "V2",
     name: "Calibration wizard",
-    status: "specified",
+    status: "implemented",
     intent:
       "Stop operators averaging two disagreeing magnehelics. V2 turns the hand pump into a procedure: both high-care probes see the same pressure at several points, the console fits a bias and a span, and an out-of-tolerance probe is quarantined instead of displayed.",
     features: [

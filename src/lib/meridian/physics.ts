@@ -1,3 +1,4 @@
+import { correctPressure, isQuarantined } from "./calibration.ts";
 import { DT, LIMITS } from "./limits.ts";
 import type { Alarm, Door, Sample, SimState, Timers, Zone, ZoneId } from "./types.ts";
 
@@ -18,6 +19,7 @@ function zone(
 ): Zone {
   return {
     ...partial,
+    rawReportedPa: partial.pressurePa,
     reportedPa: partial.pressurePa,
     tempC: 20,
     rh: 48,
@@ -108,12 +110,14 @@ export function createInitialState(): SimState {
     weatherC: 31,
     witnessBiasPa: 0.4,
     witnessReportedPa: 45.4,
+    witnessRawPa: 45.4,
     witnessOnline: true,
     nodesOnline: true,
     stress: 4,
     timers: emptyTimers(),
     alarms: [],
     history: [],
+    calibration: { primary: null, witness: null },
     interlock: "PERMIT",
     rng: 0x1a2b3c4d,
   };
@@ -179,7 +183,11 @@ function integrate(state: SimState): SimState {
     const n1 = mulberry(rng);
     rng = n1.next;
     const noisy = z.pressurePa + z.biasPa + (n1.u - 0.5) * 0.28;
-    z.reportedPa += (noisy - z.reportedPa) * 0.45;
+    z.rawReportedPa += (noisy - z.rawReportedPa) * 0.45;
+    z.reportedPa =
+      id === "highcare"
+        ? correctPressure(z.rawReportedPa, state.calibration.primary)
+        : z.rawReportedPa;
 
     const openToWetter = state.doors.some((d) => d.open && (d.a === id || d.b === id));
     const weatherPull = id === "corridor" ? 0.35 : openToWetter ? 0.22 : 0;
@@ -207,20 +215,23 @@ function integrate(state: SimState): SimState {
     B.tempC = tB;
   }
 
-  let witnessReportedPa = state.witnessReportedPa;
+  let witnessRawPa = state.witnessRawPa;
   if (state.witnessOnline) {
     const n2 = mulberry(rng);
     rng = n2.next;
     const noisy = zones.highcare.pressurePa + state.witnessBiasPa + (n2.u - 0.5) * 0.28;
-    witnessReportedPa += (noisy - witnessReportedPa) * 0.45;
+    witnessRawPa += (noisy - witnessRawPa) * 0.45;
   }
+  const witnessReportedPa = state.witnessOnline
+    ? correctPressure(witnessRawPa, state.calibration.witness)
+    : state.witnessReportedPa;
 
   const hepaDpPa = Math.max(
     40,
     state.hepaDpPa + (state.ahuOn ? (state.hepaLoadPaPerMin / 60) * DT : 0),
   );
 
-  return { ...state, zones, witnessReportedPa, hepaDpPa, rng };
+  return { ...state, zones, witnessReportedPa, witnessRawPa, hepaDpPa, rng };
 }
 
 function hold(current: number, condition: boolean): number {
@@ -270,9 +281,13 @@ function evaluate(state: SimState): SimState {
   const dual = gA.open && aH.open;
   timers.dualS = hold(timers.dualS, dual);
 
+  const primaryBlocked = isQuarantined(state.calibration.primary);
+  const witnessBlocked = isQuarantined(state.calibration.witness);
   const split =
     state.witnessOnline &&
     state.nodesOnline &&
+    !primaryBlocked &&
+    !witnessBlocked &&
     Math.abs(z.highcare.reportedPa - state.witnessReportedPa) > LIMITS.sensorSplitPa;
   timers.splitS = hold(timers.splitS, split);
   timers.silentS = hold(timers.silentS, !state.witnessOnline || !state.nodesOnline);
@@ -345,8 +360,24 @@ function evaluate(state: SimState): SimState {
     rule: "sensor-split",
     severity: "major",
     title: "High-care probes disagree",
-    detail: `Primary and witness differ by more than ${LIMITS.sensorSplitPa} Pa. One of them is lying.`,
+    detail: `Primary and witness differ by more than ${LIMITS.sensorSplitPa} Pa. One of them is lying. Do not average them.`,
   }, timers.splitS);
+
+  const quarantined = [
+    primaryBlocked ? state.calibration.primary : null,
+    witnessBlocked ? state.calibration.witness : null,
+  ].filter((record): record is NonNullable<typeof record> => record != null);
+  if (quarantined.length > 0) {
+    const worst = quarantined.reduce((a, b) => (a.maxResidualPa >= b.maxResidualPa ? a : b));
+    alarms.push({
+      rule: "probe-quarantined",
+      severity: "major",
+      title: "Probe quarantined",
+      detail: `${quarantined.length === 2 ? "Both high-care probes" : worst.probeId === "primary" ? "Primary probe" : "Witness probe"} failed the pump check (${worst.maxResidualPa.toFixed(1)} Pa residual). It is blocked, not averaged.`,
+      active: true,
+      heldS: worst.maxResidualPa,
+    });
+  }
 
   push(timers.silentS >= LIMITS.silentHoldS, {
     rule: "witness-silent",

@@ -2,10 +2,18 @@ import { create } from "zustand";
 import { defaultChecks } from "./kit.ts";
 import { activeAlarms, step } from "./physics.ts";
 import { armScenario, toggleDoor } from "./scenarios.ts";
-import type { CheckItem, LedgerEntry, SimState } from "./types.ts";
+import type {
+  CalibrationRecord,
+  CalibrationState,
+  CheckItem,
+  LedgerEntry,
+  ProbeId,
+  SimState,
+} from "./types.ts";
 
 const LEDGER_KEY = "mck1-ledger";
 const CHECK_KEY = "mck1-checks";
+const CALIBRATION_KEY = "mck1-calibration";
 
 interface MeridianStore {
   sim: SimState;
@@ -13,6 +21,7 @@ interface MeridianStore {
   speed: number;
   ledger: LedgerEntry[];
   checks: CheckItem[];
+  calibration: CalibrationState;
   scenarioId: string;
   setRunning: (running: boolean) => void;
   setSpeed: (speed: number) => void;
@@ -21,6 +30,8 @@ interface MeridianStore {
   toggle: (doorId: string) => void;
   ack: (id: string) => void;
   toggleCheck: (id: string) => void;
+  saveCalibration: (probeId: ProbeId, record: CalibrationRecord) => void;
+  clearCalibration: (probeId: ProbeId) => void;
   hydrate: () => void;
 }
 
@@ -63,6 +74,7 @@ export const useMeridian = create<MeridianStore>((set, get) => ({
   speed: 1,
   ledger: [],
   checks: defaultChecks(),
+  calibration: { primary: null, witness: null },
   scenarioId: "nominal",
   setRunning: (running) => set({ running }),
   setSpeed: (speed) => set({ speed }),
@@ -77,7 +89,14 @@ export const useMeridian = create<MeridianStore>((set, get) => ({
     }
     set({ sim, ledger });
   },
-  arm: (id) => set({ sim: armScenario(id), scenarioId: id, running: true }),
+  arm: (id) => {
+    const calibration = get().calibration;
+    set({
+      sim: { ...armScenario(id), calibration },
+      scenarioId: id,
+      running: true,
+    });
+  },
   toggle: (doorId) => set({ sim: toggleDoor(get().sim, doorId) }),
   ack: (id) =>
     set({
@@ -87,20 +106,32 @@ export const useMeridian = create<MeridianStore>((set, get) => ({
     set({
       checks: get().checks.map((item) => (item.id === id ? { ...item, done: !item.done } : item)),
     }),
+  saveCalibration: (probeId, record) => {
+    const calibration = { ...get().calibration, [probeId]: record };
+    set({ calibration, sim: { ...get().sim, calibration } });
+  },
+  clearCalibration: (probeId) => {
+    const calibration = { ...get().calibration, [probeId]: null };
+    set({ calibration, sim: { ...get().sim, calibration } });
+  },
   hydrate: () => {
     if (typeof localStorage === "undefined") return;
     try {
       const ledgerRaw = localStorage.getItem(LEDGER_KEY);
       const checkRaw = localStorage.getItem(CHECK_KEY);
+      const calibrationRaw = localStorage.getItem(CALIBRATION_KEY);
       const ledger = ledgerRaw ? (JSON.parse(ledgerRaw) as LedgerEntry[]) : null;
       const saved = checkRaw ? (JSON.parse(checkRaw) as { id: string; done: boolean }[]) : null;
       const checks = defaultChecks().map((item) => ({
         ...item,
         done: saved?.find((row) => row.id === item.id)?.done ?? false,
       }));
+      const calibration = parseCalibration(calibrationRaw);
       set({
         ledger: Array.isArray(ledger) ? ledger.slice(0, 200) : [],
         checks,
+        calibration,
+        sim: { ...get().sim, calibration },
       });
     } catch {
       set({ checks: defaultChecks() });
@@ -108,14 +139,33 @@ export const useMeridian = create<MeridianStore>((set, get) => ({
   },
 }));
 
-export function persistMeridian(ledger: LedgerEntry[], checks: CheckItem[]) {
+export function persistMeridian(
+  ledger: LedgerEntry[],
+  checks: CheckItem[],
+  calibration: CalibrationState,
+) {
   try {
     localStorage.setItem(LEDGER_KEY, JSON.stringify(ledger));
     localStorage.setItem(
       CHECK_KEY,
       JSON.stringify(checks.map((item) => ({ id: item.id, done: item.done }))),
     );
+    localStorage.setItem(CALIBRATION_KEY, JSON.stringify(calibration));
   } catch {
     /* private mode */
+  }
+}
+
+function parseCalibration(raw: string | null): CalibrationState {
+  const empty: CalibrationState = { primary: null, witness: null };
+  if (!raw) return empty;
+  try {
+    const parsed = JSON.parse(raw) as Partial<CalibrationState>;
+    return {
+      primary: parsed.primary ?? null,
+      witness: parsed.witness ?? null,
+    };
+  } catch {
+    return empty;
   }
 }

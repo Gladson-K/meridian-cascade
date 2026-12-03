@@ -6,6 +6,7 @@ export function MeridianProvider({ children }: { children: ReactNode }) {
   const hydrate = useMeridian((s) => s.hydrate);
   const ledger = useMeridian((s) => s.ledger);
   const checks = useMeridian((s) => s.checks);
+  const calibration = useMeridian((s) => s.calibration);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -23,8 +24,8 @@ export function MeridianProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!ready) return;
-    persistMeridian(ledger, checks);
-  }, [ready, ledger, checks]);
+    persistMeridian(ledger, checks, calibration);
+  }, [ready, ledger, checks, calibration]);
 
   return <Shell>{children}</Shell>;
 }
