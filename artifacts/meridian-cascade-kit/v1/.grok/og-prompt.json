@@ -1,0 +1,8 @@
+{
+  "model": "grok-imagine-image-quality",
+  "prompt": "A centered product photograph of a machined graphite instrument faceplate for a controlled-room pressure monitor, filling a wide frame with dark charcoal metal and a thin bone-colored engraved border. In the exact center, a two-line industrial title is milled in pale bone lettering: the word MERIDIAN on the first line and CASCADE on the second, geometric condensed sans-serif, spanning about half the width, with wide empty margins so no letter nears any edge. Beneath the title, still well inside the frame, a precise engraved diagram shows four rectangular rooms stepping upward from left to right, linked by short ducts, with a single chartreuse pressure trace running through them and one small vermilion breach tick on the highest room. Quiet, precise, and industrial: matte anodized metal, engraved lines, soft studio light, no screens, no software interface, no gradients.",
+  "aspect_ratio": "2:1",
+  "response_format": "b64_json",
+  "resolution": "2k",
+  "n": 1
+}

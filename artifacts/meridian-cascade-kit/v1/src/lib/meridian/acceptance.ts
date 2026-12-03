@@ -1,0 +1,89 @@
+import { activeAlarms, runSeconds } from "./physics.ts";
+import { armScenario, toggleDoor } from "./scenarios.ts";
+import { step } from "./physics.ts";
+
+export interface Challenge {
+  id: string;
+  title: string;
+  pass: boolean;
+  detail: string;
+}
+
+/** Same challenges the automated suite runs. Safe to call from the lab button. */
+export function runAcceptance(): Challenge[] {
+  const out: Challenge[] = [];
+
+  const nominal = runSeconds(armScenario("nominal"), 180);
+  const z = nominal.zones;
+  const ordered =
+    z.gown.reportedPa > z.corridor.reportedPa + 6 &&
+    z.airlock.reportedPa > z.gown.reportedPa + 6 &&
+    z.highcare.reportedPa > z.airlock.reportedPa + 6 &&
+    !activeAlarms(nominal).some((a) => a.severity === "critical");
+  out.push({
+    id: "nominal",
+    title: "Quiet hold",
+    pass: ordered,
+    detail: `C ${z.corridor.reportedPa.toFixed(1)} · G ${z.gown.reportedPa.toFixed(1)} · A ${z.airlock.reportedPa.toFixed(1)} · H ${z.highcare.reportedPa.toFixed(1)} Pa`,
+  });
+
+  const dual = runSeconds(armScenario("dual-door"), 12);
+  out.push({
+    id: "dual-door",
+    title: "Both airlock doors",
+    pass: activeAlarms(dual).some((a) => a.rule === "dual-door") && dual.interlock === "INHIBIT",
+    detail: `Relay ${dual.interlock}`,
+  });
+
+  const starve = runSeconds(armScenario("supply-starve"), 40);
+  out.push({
+    id: "supply-starve",
+    title: "Supply starve",
+    pass: activeAlarms(starve).some((a) => a.rule === "reversal"),
+    detail: `High-care ${starve.zones.highcare.reportedPa.toFixed(1)} Pa vs airlock ${starve.zones.airlock.reportedPa.toFixed(1)} Pa`,
+  });
+
+  const filter = runSeconds(armScenario("filter-load"), 5);
+  out.push({
+    id: "filter-load",
+    title: "Loaded HEPA",
+    pass: activeAlarms(filter).some((a) => a.rule === "filter-load"),
+    detail: `F1 ${filter.hepaDpPa.toFixed(0)} Pa`,
+  });
+
+  const drift = runSeconds(armScenario("probe-drift"), 20);
+  out.push({
+    id: "probe-drift",
+    title: "Witness drift",
+    pass: activeAlarms(drift).some((a) => a.rule === "sensor-split"),
+    detail: `Primary ${drift.zones.highcare.reportedPa.toFixed(1)} · witness ${drift.witnessReportedPa.toFixed(1)} Pa`,
+  });
+
+  const dark = runSeconds(armScenario("witness-dark"), 15);
+  out.push({
+    id: "witness-dark",
+    title: "Witness silence",
+    pass: activeAlarms(dark).some((a) => a.rule === "witness-silent"),
+    detail: dark.witnessOnline ? "Online" : "Silent",
+  });
+
+  const wet = runSeconds(armScenario("monsoon"), 80);
+  out.push({
+    id: "monsoon",
+    title: "Wet gowning",
+    pass: wet.zones.gown.rh > 58 || activeAlarms(wet).some((a) => a.rule === "wet-gown"),
+    detail: `Gown ${wet.zones.gown.rh.toFixed(0)}% RH`,
+  });
+
+  let ajar = runSeconds(armScenario("door-ajar"), 50);
+  const dwell = activeAlarms(ajar).some((a) => a.rule === "dwell-a-h");
+  ajar = step(toggleDoor(ajar, "a-h"));
+  out.push({
+    id: "door-ajar",
+    title: "Door dwell, then recovery",
+    pass: dwell && ajar.timers.recovering["a-h"] === true,
+    detail: dwell ? "Dwell latched, recovery armed on close" : "Dwell did not latch",
+  });
+
+  return out;
+}

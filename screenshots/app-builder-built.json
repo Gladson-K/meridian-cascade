@@ -1,0 +1,38 @@
+{
+  "url": "http://127.0.0.1:8081/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Meridian Cascade",
+      "hasCanvas": false,
+      "bodyTextLen": 923,
+      "bodyTextHash": "e07f04652b053f6da8e62bf0795aac27e4a0882915122ae16431bb951a77b96d",
+      "bodyTextPrefix": "Fieldline · MCK-1 Meridian Cascade Cascade holding Deck Lab Ledg",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-built.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Meridian Cascade",
+      "hasCanvas": false,
+      "bodyTextLen": 923,
+      "bodyTextHash": "e07f04652b053f6da8e62bf0795aac27e4a0882915122ae16431bb951a77b96d",
+      "bodyTextPrefix": "Fieldline · MCK-1 Meridian Cascade Cascade holding Deck Lab Ledg",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-built-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-built.json",
+  "divergesFromBaseline": false,
+  "baselineReasons": []
+}

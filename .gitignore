@@ -1,0 +1,52 @@
+# Dependencies and build output
+**/node_modules/
+**/dist/
+**/.output/
+**/.nitro/
+**/.tanstack/
+**/.vercel/
+coverage/
+*.tsbuildinfo
+
+# Generated brand / preview intermediates
+**/.grok/preview.log
+**/.grok/status
+**/.grok/og-pending
+**/.grok/card-raw.png
+
+# Generated engineering pack (rebuilt by `npm run pack`)
+public/downloads/*.zip
+artifacts/*.zip
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local editor / OS files
+.DS_Store
+Thumbs.db
+.idea/
+
+# ---------------------------------------------------------------------------
+# Secrets and credential material — never commit. These can enable threats.
+# The platform injects DATABASE_URL / auth credentials at deploy time.
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+id_rsa*
+id_ed25519*
+id_glad*
+*.secret
+secrets/
+credentials/
+*.token
+tokens/
+*.crt
+*.cer

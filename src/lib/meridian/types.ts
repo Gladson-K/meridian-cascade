@@ -1,0 +1,111 @@
+export type ZoneId = "corridor" | "gown" | "airlock" | "highcare";
+
+export type Severity = "watch" | "major" | "critical";
+
+export interface Zone {
+  id: ZoneId;
+  name: string;
+  short: string;
+  volumeM3: number;
+  supplyM3h: number;
+  extractM3h: number;
+  /** Orifice coefficient to outside, m³/s per √Pa. */
+  leakOut: number;
+  pressurePa: number;
+  reportedPa: number;
+  tempC: number;
+  rh: number;
+  occupancy: number;
+  supplyScale: number;
+  extractScale: number;
+  biasPa: number;
+}
+
+export interface Door {
+  id: string;
+  a: ZoneId;
+  b: ZoneId;
+  label: string;
+  airlock: boolean;
+  open: boolean;
+  /** Latched so a close is visible on the next tick, not only inside one step. */
+  wasOpen: boolean;
+  /** Closed-door orifice coefficient. */
+  cClosed: number;
+  cOpen: number;
+}
+
+export interface Alarm {
+  rule: string;
+  severity: Severity;
+  title: string;
+  detail: string;
+  active: boolean;
+  heldS: number;
+}
+
+export interface Sample {
+  t: number;
+  corridor: number;
+  gown: number;
+  airlock: number;
+  highcare: number;
+  witness: number;
+  hepa: number;
+}
+
+export interface Timers {
+  reversalS: number;
+  thinS: number;
+  dualS: number;
+  splitS: number;
+  silentS: number;
+  rhS: number;
+  dewS: number;
+  forceS: number;
+  gownRhS: number;
+  dwellS: Record<string, number>;
+  recoveryS: Record<string, number>;
+  recovering: Record<string, boolean>;
+  baseline: Record<string, number>;
+}
+
+export interface SimState {
+  t: number;
+  zones: Record<ZoneId, Zone>;
+  doors: Door[];
+  ahuOn: boolean;
+  hepaDpPa: number;
+  hepaLoadPaPerMin: number;
+  weatherRh: number;
+  weatherC: number;
+  witnessBiasPa: number;
+  witnessReportedPa: number;
+  witnessOnline: boolean;
+  nodesOnline: boolean;
+  stress: number;
+  timers: Timers;
+  alarms: Alarm[];
+  history: Sample[];
+  /** Interlock coil command the kit relay R1 would carry. */
+  interlock: "PERMIT" | "INHIBIT";
+  rng: number;
+}
+
+export interface LedgerEntry {
+  id: string;
+  rule: string;
+  severity: Severity;
+  title: string;
+  detail: string;
+  openedAtS: number;
+  closedAtS: number | null;
+  acked: boolean;
+}
+
+export interface CheckItem {
+  id: string;
+  title: string;
+  detail: string;
+  done: boolean;
+}
