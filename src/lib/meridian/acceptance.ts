@@ -1,3 +1,4 @@
+import { fitProbe, simulatedPoints } from "./calibration.ts";
 import { activeAlarms, runSeconds } from "./physics.ts";
 import { armScenario, toggleDoor } from "./scenarios.ts";
 import { step } from "./physics.ts";
@@ -73,6 +74,22 @@ export function runAcceptance(): Challenge[] {
     title: "Wet gowning",
     pass: wet.zones.gown.rh > 58 || activeAlarms(wet).some((a) => a.rule === "wet-gown"),
     detail: `Gown ${wet.zones.gown.rh.toFixed(0)}% RH`,
+  });
+
+  const cleanFit = fitProbe(simulatedPoints(armScenario("nominal"), "witness"));
+  out.push({
+    id: "calibration-pass",
+    title: "Calibration inside tolerance",
+    pass: cleanFit.status === "valid" && cleanFit.maxResidualPa <= 2,
+    detail: `Residual ${cleanFit.maxResidualPa.toFixed(1)} Pa · bias ${cleanFit.biasPa.toFixed(1)} Pa`,
+  });
+
+  const badFit = fitProbe(simulatedPoints(armScenario("probe-drift"), "witness"));
+  out.push({
+    id: "calibration-quarantine",
+    title: "Calibration quarantine",
+    pass: badFit.status === "quarantined" && badFit.maxResidualPa > 2,
+    detail: `Residual ${badFit.maxResidualPa.toFixed(1)} Pa · probe blocked, not averaged`,
   });
 
   let ajar = runSeconds(armScenario("door-ajar"), 50);

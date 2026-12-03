@@ -35,6 +35,21 @@ export function buildDossier(state: SimState, ledger: LedgerEntry[], checksDone:
   lines.push(`- HEPA differential F1: ${state.hepaDpPa.toFixed(0)} Pa`);
   lines.push(`- High-care dew point: ${dew.toFixed(1)} °C (margin ${(z.highcare.tempC - dew).toFixed(1)} °C)`);
   lines.push("");
+  lines.push("## Probe calibration certificates");
+  lines.push("");
+  for (const probe of ["primary", "witness"] as const) {
+    const record = state.calibration[probe];
+    const label = probe === "primary" ? "Primary high-care" : "Witness";
+    if (!record) {
+      lines.push(`- ${label}: not calibrated this session`);
+      continue;
+    }
+    const verdict = record.status === "quarantined" ? "QUARANTINED — blocked, not averaged" : "VALID";
+    lines.push(
+      `- ${label}: **${verdict}** · ${record.certificateId} · ${record.calibratedAtIso} · by ${record.by} · bias ${record.biasPa.toFixed(2)} Pa · span ${record.span.toFixed(3)} · max residual ${record.maxResidualPa.toFixed(2)} Pa`,
+    );
+  }
+  lines.push("");
   lines.push("## Doors");
   lines.push("");
   for (const door of state.doors) {

@@ -14,6 +14,9 @@ export const LIMITS = {
   recoveryBandPa: 3,
   sensorSplitPa: 8,
   sensorSplitHoldS: 12,
+  /** V2: residual above this on any pump point quarantines the probe. */
+  calibrationResidualPa: 2,
+  calibrationPointsPa: [0, 15, 30, 45],
   silentHoldS: 10,
   filterWatchPa: 280,
   filterMajorPa: 380,

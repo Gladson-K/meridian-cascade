@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CalibrationRouteImport } from './routes/calibration'
 import { Route as KitRouteImport } from './routes/kit'
 import { Route as LabRouteImport } from './routes/lab'
 import { Route as LedgerRouteImport } from './routes/ledger'
@@ -18,6 +19,11 @@ import { Route as RoadmapRouteImport } from './routes/roadmap'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CalibrationRoute = CalibrationRouteImport.update({
+  id: '/calibration',
+  path: '/calibration',
   getParentRoute: () => rootRouteImport,
 } as any)
 const KitRoute = KitRouteImport.update({
@@ -43,6 +49,7 @@ const RoadmapRoute = RoadmapRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/calibration': typeof CalibrationRoute
   '/kit': typeof KitRoute
   '/lab': typeof LabRoute
   '/ledger': typeof LedgerRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/calibration': typeof CalibrationRoute
   '/kit': typeof KitRoute
   '/lab': typeof LabRoute
   '/ledger': typeof LedgerRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/calibration': typeof CalibrationRoute
   '/kit': typeof KitRoute
   '/lab': typeof LabRoute
   '/ledger': typeof LedgerRoute
@@ -65,14 +74,16 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/kit' | '/lab' | '/ledger' | '/roadmap'
+  fullPaths: '/' | '/calibration' | '/kit' | '/lab' | '/ledger' | '/roadmap'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/kit' | '/lab' | '/ledger' | '/roadmap'
-  id: '__root__' | '/' | '/kit' | '/lab' | '/ledger' | '/roadmap'
+  to: '/' | '/calibration' | '/kit' | '/lab' | '/ledger' | '/roadmap'
+  id:
+    '__root__' | '/' | '/calibration' | '/kit' | '/lab' | '/ledger' | '/roadmap'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CalibrationRoute: typeof CalibrationRoute
   KitRoute: typeof KitRoute
   LabRoute: typeof LabRoute
   LedgerRoute: typeof LedgerRoute
@@ -86,6 +97,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/calibration': {
+      id: '/calibration'
+      path: '/calibration'
+      fullPath: '/calibration'
+      preLoaderRoute: typeof CalibrationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/kit': {
@@ -121,6 +139,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CalibrationRoute: CalibrationRoute,
   KitRoute: KitRoute,
   LabRoute: LabRoute,
   LedgerRoute: LedgerRoute,

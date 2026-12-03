@@ -12,6 +12,8 @@ export interface Zone {
   /** Orifice coefficient to outside, m³/s per √Pa. */
   leakOut: number;
   pressurePa: number;
+  /** Uncorrected smoothed reading; calibration is applied to build `reportedPa`. */
+  rawReportedPa: number;
   reportedPa: number;
   tempC: number;
   rh: number;
@@ -42,6 +44,39 @@ export interface Alarm {
   detail: string;
   active: boolean;
   heldS: number;
+}
+
+export type ProbeId = "primary" | "witness";
+
+export type CalibrationStatus = "valid" | "quarantined";
+
+export interface CalibrationPoint {
+  /** Pressure applied by the hand pump, Pa. */
+  setPa: number;
+  /** What the probe reported at that pressure, Pa. */
+  measuredPa: number;
+}
+
+export interface CalibrationFit {
+  biasPa: number;
+  span: number;
+  /** |measured − (bias + span·set)| for each point. */
+  residualsPa: number[];
+  maxResidualPa: number;
+  status: CalibrationStatus;
+}
+
+export interface CalibrationRecord extends CalibrationFit {
+  probeId: ProbeId;
+  points: CalibrationPoint[];
+  certificateId: string;
+  calibratedAtIso: string;
+  by: string;
+}
+
+export interface CalibrationState {
+  primary: CalibrationRecord | null;
+  witness: CalibrationRecord | null;
 }
 
 export interface Sample {
@@ -81,12 +116,15 @@ export interface SimState {
   weatherC: number;
   witnessBiasPa: number;
   witnessReportedPa: number;
+  /** Uncorrected smoothed witness reading; calibration builds `witnessReportedPa`. */
+  witnessRawPa: number;
   witnessOnline: boolean;
   nodesOnline: boolean;
   stress: number;
   timers: Timers;
   alarms: Alarm[];
   history: Sample[];
+  calibration: CalibrationState;
   /** Interlock coil command the kit relay R1 would carry. */
   interlock: "PERMIT" | "INHIBIT";
   rng: number;
