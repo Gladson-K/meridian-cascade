@@ -263,8 +263,8 @@ function evaluate(state: SimState): SimState {
   ];
   const reversed = steps.some((s) => s.dp < LIMITS.reversalMarginPa);
   const thin = steps.some((s) => s.dp < LIMITS.thinStepPa);
-  const outsideThin = z.corridor.reportedPa < 6;
-  timers.reversalS = hold(timers.reversalS, reversed || z.highcare.reportedPa < 8);
+  const outsideThin = z.corridor.reportedPa < LIMITS.thinStepPa;
+  timers.reversalS = hold(timers.reversalS, reversed || z.highcare.reportedPa < LIMITS.highcareFloorPa);
   timers.thinS = hold(timers.thinS, thin || outsideThin);
 
   const dual = gA.open && aH.open;
@@ -281,7 +281,7 @@ function evaluate(state: SimState): SimState {
   timers.rhS = hold(timers.rhS, hc.rh >= LIMITS.rhMajor);
   const dew = dewPointC(hc.tempC, hc.rh);
   timers.dewS = hold(timers.dewS, hc.tempC - dew < LIMITS.dewMarginC);
-  timers.gownRhS = hold(timers.gownRhS, z.gown.rh >= 60);
+  timers.gownRhS = hold(timers.gownRhS, z.gown.rh >= LIMITS.gownRhMajor);
 
   const fatDoor = steps.some((s) => s.dp > LIMITS.doorForcePa);
   timers.forceS = hold(timers.forceS, fatDoor);
@@ -384,7 +384,7 @@ function evaluate(state: SimState): SimState {
     detail: `Dew point is within ${LIMITS.dewMarginC}°C of room temperature.`,
   }, timers.dewS);
 
-  push(timers.gownRhS >= 12, {
+  push(timers.gownRhS >= LIMITS.gownRhHoldS, {
     rule: "wet-gown",
     severity: "major",
     title: "Gowning is wet",
