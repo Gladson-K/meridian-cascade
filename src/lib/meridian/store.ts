@@ -43,6 +43,12 @@ interface MeridianStore {
   acceptRecoveryLimit: (by: string) => void;
   setRecoveryPolicy: (patch: { productionS?: number; cleaningS?: number; by?: string }) => void;
   seedRecoveryHistory: () => void;
+  proveWiring: (by: string) => void;
+  armBypass: (reason: string, by: string, seconds: number) => void;
+  clearBypass: () => void;
+  heartbeat: () => void;
+  pullGateway: () => void;
+  stickRelay: (bit: "PERMIT" | "INHIBIT" | null) => void;
   hydrate: () => void;
 }
 
@@ -132,6 +138,44 @@ export const useMeridian = create<MeridianStore>((set, get) => ({
   clearCalibration: (probeId) => {
     const calibration = { ...get().calibration, [probeId]: null };
     set({ calibration, sim: { ...get().sim, calibration } });
+  },
+  proveWiring: (by) => {
+    const interlockState = {
+      ...get().sim.interlockState,
+      wiringProved: true,
+      wiringProvedAtIso: new Date().toISOString(),
+      wiringProvedBy: by.trim() || "unattributed",
+    };
+    set({ sim: { ...get().sim, interlockState } });
+  },
+  armBypass: (reason, by, seconds) => {
+    const reasonText = reason.trim();
+    const byText = by.trim();
+    if (!reasonText || !byText) return;
+    const t = get().sim.t;
+    const duration = Math.max(5, Math.min(3600, Math.round(seconds)));
+    const interlockState = {
+      ...get().sim.interlockState,
+      bypass: { reason: reasonText, by: byText, armedAtS: t, expiresAtS: t + duration },
+    };
+    set({ sim: { ...get().sim, interlockState } });
+  },
+  clearBypass: () => {
+    set({ sim: { ...get().sim, interlockState: { ...get().sim.interlockState, bypass: null } } });
+  },
+  heartbeat: () => {
+    set({ sim: { ...get().sim, interlockState: { ...get().sim.interlockState, heartbeatAgeS: 0, gatewayOnline: true } } });
+  },
+  pullGateway: () => {
+    set({ sim: { ...get().sim, interlockState: { ...get().sim.interlockState, heartbeatAgeS: 99, gatewayOnline: false } } });
+  },
+  stickRelay: (bit) => {
+    set({
+      sim: {
+        ...get().sim,
+        interlockState: { ...get().sim.interlockState, stuckFeedback: bit },
+      },
+    });
   },
   setMode: (mode) => set({ mode, sim: { ...get().sim, mode } }),
   acceptRecoveryLimit: (by) => {

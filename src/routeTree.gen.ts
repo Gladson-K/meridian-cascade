@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CalibrationRouteImport } from './routes/calibration'
+import { Route as InterlockRouteImport } from './routes/interlock'
 import { Route as KitRouteImport } from './routes/kit'
 import { Route as LabRouteImport } from './routes/lab'
 import { Route as LedgerRouteImport } from './routes/ledger'
@@ -25,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
 const CalibrationRoute = CalibrationRouteImport.update({
   id: '/calibration',
   path: '/calibration',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InterlockRoute = InterlockRouteImport.update({
+  id: '/interlock',
+  path: '/interlock',
   getParentRoute: () => rootRouteImport,
 } as any)
 const KitRoute = KitRouteImport.update({
@@ -56,6 +62,7 @@ const RoadmapRoute = RoadmapRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/calibration': typeof CalibrationRoute
+  '/interlock': typeof InterlockRoute
   '/kit': typeof KitRoute
   '/lab': typeof LabRoute
   '/ledger': typeof LedgerRoute
@@ -65,6 +72,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/calibration': typeof CalibrationRoute
+  '/interlock': typeof InterlockRoute
   '/kit': typeof KitRoute
   '/lab': typeof LabRoute
   '/ledger': typeof LedgerRoute
@@ -75,6 +83,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/calibration': typeof CalibrationRoute
+  '/interlock': typeof InterlockRoute
   '/kit': typeof KitRoute
   '/lab': typeof LabRoute
   '/ledger': typeof LedgerRoute
@@ -86,6 +95,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/calibration'
+    | '/interlock'
     | '/kit'
     | '/lab'
     | '/ledger'
@@ -95,6 +105,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/calibration'
+    | '/interlock'
     | '/kit'
     | '/lab'
     | '/ledger'
@@ -104,6 +115,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/calibration'
+    | '/interlock'
     | '/kit'
     | '/lab'
     | '/ledger'
@@ -114,6 +126,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CalibrationRoute: typeof CalibrationRoute
+  InterlockRoute: typeof InterlockRoute
   KitRoute: typeof KitRoute
   LabRoute: typeof LabRoute
   LedgerRoute: typeof LedgerRoute
@@ -135,6 +148,13 @@ declare module '@tanstack/react-router' {
       path: '/calibration'
       fullPath: '/calibration'
       preLoaderRoute: typeof CalibrationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/interlock': {
+      id: '/interlock'
+      path: '/interlock'
+      fullPath: '/interlock'
+      preLoaderRoute: typeof InterlockRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/kit': {
@@ -178,6 +198,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CalibrationRoute: CalibrationRoute,
+  InterlockRoute: InterlockRoute,
   KitRoute: KitRoute,
   LabRoute: LabRoute,
   LedgerRoute: LedgerRoute,
@@ -187,12 +208,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

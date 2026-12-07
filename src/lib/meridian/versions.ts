@@ -99,7 +99,7 @@ export const VERSIONS: VersionSpec[] = [
   {
     id: "V4",
     name: "Interlock prove-out",
-    status: "specified",
+    status: "implemented",
     intent:
       "V1 calculates INHIBIT. V4 makes the relay earn it. The airlock coil drops on both-doors or on reversal, fails safe on lost power or lost heartbeat, and a bypass key is an audited event rather than a hidden jumper.",
     features: [

@@ -155,7 +155,33 @@ export interface SimState {
   recoveryPolicy: RecoveryPolicy;
   /** Interlock coil command the kit relay R1 would carry. */
   interlock: "PERMIT" | "INHIBIT";
+  interlockState: InterlockState;
   rng: number;
+}
+
+export type RelayBit = "PERMIT" | "INHIBIT";
+
+export interface BypassRecord {
+  reason: string;
+  by: string;
+  armedAtS: number;
+  expiresAtS: number;
+}
+
+export interface InterlockState {
+  command: RelayBit;
+  /** Force-guided feedback contact. May disagree when the relay is stuck. */
+  feedback: RelayBit;
+  /** Seconds since the last gateway heartbeat. >5 s fails safe. */
+  heartbeatAgeS: number;
+  /** False when the gateway lead is pulled; used by the demonstration. */
+  gatewayOnline: boolean;
+  /** Demonstration fault: coil mechanically stuck in this state. */
+  stuckFeedback: RelayBit | null;
+  bypass: BypassRecord | null;
+  wiringProved: boolean;
+  wiringProvedAtIso: string | null;
+  wiringProvedBy: string | null;
 }
 
 export interface LedgerEntry {

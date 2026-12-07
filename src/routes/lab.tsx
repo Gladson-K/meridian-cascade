@@ -93,7 +93,7 @@ function Lab() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">Acceptance</h2>
-            <p className="text-sm text-muted">The full list. Same checks as the automated suite. The live model is not disturbed.</p>
+            <p className="text-sm text-muted">Full acceptance list. Same checks as the automated suite. The live model is not disturbed.</p>
           </div>
           <button
             type="button"

@@ -63,6 +63,18 @@ export function buildDossier(state: SimState, ledger: LedgerEntry[], checksDone:
   );
   lines.push(`- Active mode: ${state.mode}`);
   lines.push("");
+  lines.push("## Interlock");
+  lines.push("");
+  lines.push(`- Command: ${state.interlockState.command} · feedback: ${state.interlockState.feedback}`);
+  lines.push(`- Heartbeat age: ${Math.round(state.interlockState.heartbeatAgeS)} s`);
+  lines.push(`- Wiring prove-out: ${state.interlockState.wiringProved ? `proved ${state.interlockState.wiringProvedAtIso ?? ""} ${state.interlockState.wiringProvedBy ?? ""}`.trim() : "NOT PROVED"}`);
+  if (state.interlockState.bypass) {
+    const b = state.interlockState.bypass;
+    lines.push(`- Bypass: ${b.by} · ${b.reason} · expires ${formatSim(b.expiresAtS)}`);
+  } else {
+    lines.push("- Bypass: none");
+  }
+  lines.push("");
   lines.push("## Doors");
   lines.push("");
   for (const door of state.doors) {

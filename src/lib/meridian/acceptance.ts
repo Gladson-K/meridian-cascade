@@ -120,6 +120,40 @@ export function runAcceptance(): Challenge[] {
     detail: `production samples still ${productionN} after a cleaning close`,
   });
 
+  const stuck = runSeconds(armScenario("relay-stuck"), 10);
+  out.push({
+    id: "relay-stuck",
+    title: "Relay feedback disagrees",
+    pass:
+      activeAlarms(stuck).some((a) => a.rule === "relay-disagree") &&
+      stuck.interlock === "INHIBIT" &&
+      stuck.interlockState.feedback === "PERMIT",
+    detail: `cmd ${stuck.interlock} · fb ${stuck.interlockState.feedback}`,
+  });
+
+  const pulled = runSeconds(armScenario("gateway-pulled"), 6);
+  out.push({
+    id: "gateway-pulled",
+    title: "Lost heartbeat fails safe",
+    pass:
+      pulled.interlock === "INHIBIT" &&
+      activeAlarms(pulled).some((a) => a.rule === "heartbeat-lost"),
+    detail: `heartbeat ${Math.round(pulled.interlockState.heartbeatAgeS)} s · ${pulled.interlock}`,
+  });
+
+  const bypass = runSeconds(armScenario("bypass"), 2);
+  out.push({
+    id: "bypass-audited",
+    title: "Bypass is audited",
+    pass:
+      bypass.interlockState.bypass?.reason === "Commissioning walk" &&
+      !!bypass.interlockState.bypass?.by &&
+      bypass.interlockState.bypass.expiresAtS > bypass.t,
+    detail: bypass.interlockState.bypass
+      ? `${bypass.interlockState.bypass.by} · ${bypass.interlockState.bypass.reason}`
+      : "no bypass",
+  });
+
   let ajar = runSeconds(armScenario("door-ajar"), 50);
   const dwell = activeAlarms(ajar).some((a) => a.rule === "dwell-a-h");
   ajar = step(toggleDoor(ajar, "a-h"));

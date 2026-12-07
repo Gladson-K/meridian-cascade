@@ -138,6 +138,17 @@ export function createInitialState(): SimState {
       acceptedBy: null,
     },
     interlock: "PERMIT",
+    interlockState: {
+      command: "PERMIT",
+      feedback: "PERMIT",
+      heartbeatAgeS: 0,
+      gatewayOnline: true,
+      stuckFeedback: null,
+      bypass: null,
+      wiringProved: false,
+      wiringProvedAtIso: null,
+      wiringProvedBy: null,
+    },
     rng: 0x1a2b3c4d,
   };
   base.history = [sampleOf(base)];
@@ -477,10 +488,58 @@ function evaluate(state: SimState): SimState {
   stress -= DT * (stress / 90);
   stress = Math.max(0, Math.min(100, stress));
 
-  const interlock: SimState["interlock"] =
+  const commandBase: SimState["interlock"] =
     timers.dualS >= LIMITS.dualDoorHoldS || timers.reversalS >= LIMITS.reversalHoldS ? "INHIBIT" : "PERMIT";
+  const heartbeatLost = state.interlockState.heartbeatAgeS > 5;
+  const bypassActive =
+    state.interlockState.bypass != null && state.interlockState.bypass.expiresAtS > state.t;
+  const command: SimState["interlock"] =
+    heartbeatLost ? "INHIBIT" : bypassActive ? "PERMIT" : commandBase;
+  const feedback = state.interlockState.stuckFeedback ?? command;
+  const disagree = feedback !== command;
 
-  return { ...state, timers, alarms, stress, interlock, recoveryEvents };
+  if (heartbeatLost) {
+    alarms.push({
+      rule: "heartbeat-lost",
+      severity: "critical",
+      title: "Gateway heartbeat lost",
+      detail: `No heartbeat for ${Math.round(state.interlockState.heartbeatAgeS)} s. Coil forced INHIBIT.`,
+      active: true,
+      heldS: state.interlockState.heartbeatAgeS,
+    });
+  }
+  if (disagree) {
+    alarms.push({
+      rule: "relay-disagree",
+      severity: "critical",
+      title: "Relay feedback disagrees",
+      detail: `Command is ${command} but force-guided feedback reads ${feedback}. The coil did not do what it was told.`,
+      active: true,
+      heldS: Math.abs(state.interlockState.heartbeatAgeS),
+    });
+  }
+  if (state.interlockState.bypass != null) {
+    alarms.push({
+      rule: "bypass-active",
+      severity: bypassActive ? "major" : "watch",
+      title: bypassActive ? "Interlock bypass active" : "Interlock bypass expired",
+      detail: bypassActive
+        ? `Bypass by ${state.interlockState.bypass.by}: ${state.interlockState.bypass.reason} (expires ${formatSim(state.interlockState.bypass.expiresAtS)}).`
+        : `Bypass expired at ${formatSim(state.interlockState.bypass.expiresAtS)}. Remove the key.`,
+      active: bypassActive,
+      heldS: Math.max(0, state.t - state.interlockState.bypass.armedAtS),
+    });
+  }
+
+  return {
+    ...state,
+    timers,
+    alarms,
+    stress,
+    interlock: command,
+    interlockState: { ...state.interlockState, command, feedback },
+    recoveryEvents,
+  };
 }
 
 function sampleOf(state: SimState): Sample {
@@ -500,7 +559,14 @@ function round1(n: number): number {
 }
 
 export function step(prev: SimState): SimState {
-  const integrated = integrate(prev);
+  const nextAge = prev.interlockState.gatewayOnline ? 0 : prev.interlockState.heartbeatAgeS + DT;
+  const integrated = integrate({
+    ...prev,
+    interlockState: {
+      ...prev.interlockState,
+      heartbeatAgeS: nextAge,
+    },
+  });
   const timers = structuredClone(integrated.timers) as Timers;
   const doors = integrated.doors.map((door) => {
     const closing = door.wasOpen && !door.open;

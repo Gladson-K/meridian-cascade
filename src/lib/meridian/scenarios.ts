@@ -57,6 +57,24 @@ export const SCENARIOS: Scenario[] = [
     summary: "Airlock-to-high-care leaf left open past the dwell limit.",
     expect: "Dwell watch, then major. Recovery clock arms on close.",
   },
+  {
+    id: "relay-stuck",
+    title: "Relay stuck permitted",
+    summary: "Coil command goes INHIBIT but the force-guided contact stays made.",
+    expect: "Command/feedback disagree alarm. A prove-out catches it before a bypass.",
+  },
+  {
+    id: "gateway-pulled",
+    title: "Gateway lead pulled",
+    summary: "The gateway heartbeat stops reaching the console.",
+    expect: "After 5 s the console forces INHIBIT without a command from the room.",
+  },
+  {
+    id: "bypass",
+    title: "Bypass key on",
+    summary: "A spring-return bypass key is turned with a reason and an expiry.",
+    expect: "Bypass is recorded. When it expires the coil returns to command.",
+  },
 ];
 
 export function armScenario(id: string): SimState {
@@ -95,6 +113,29 @@ export function armScenario(id: string): SimState {
       );
     case "door-ajar":
       return setDoor(state, "a-h", true);
+    case "relay-stuck":
+      return {
+        ...setDoor(setDoor(state, "g-a", true), "a-h", true),
+        interlockState: { ...state.interlockState, stuckFeedback: "PERMIT" },
+      };
+    case "gateway-pulled":
+      return {
+        ...state,
+        interlockState: { ...state.interlockState, heartbeatAgeS: 99, gatewayOnline: false },
+      };
+    case "bypass":
+      return {
+        ...state,
+        interlockState: {
+          ...state.interlockState,
+          bypass: {
+            reason: "Commissioning walk",
+            by: "commissioning engineer",
+            armedAtS: state.t,
+            expiresAtS: state.t + 120,
+          },
+        },
+      };
     default:
       return state;
   }
