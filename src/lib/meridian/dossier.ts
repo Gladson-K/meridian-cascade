@@ -1,4 +1,5 @@
 import { activeAlarms, dewPointC, formatSim, PLANT } from "./physics.ts";
+import { recoveryStats } from "./recovery.ts";
 import type { LedgerEntry, SimState } from "./types.ts";
 
 export function buildDossier(state: SimState, ledger: LedgerEntry[], checksDone: number, checksTotal: number): string {
@@ -49,6 +50,18 @@ export function buildDossier(state: SimState, ledger: LedgerEntry[], checksDone:
       `- ${label}: **${verdict}** · ${record.certificateId} · ${record.calibratedAtIso} · by ${record.by} · bias ${record.biasPa.toFixed(2)} Pa · span ${record.span.toFixed(3)} · max residual ${record.maxResidualPa.toFixed(2)} Pa`,
     );
   }
+  lines.push("");
+  lines.push("## Recovery SOP");
+  lines.push("");
+  const recovery = recoveryStats(state.recoveryEvents);
+  lines.push(
+    `- Production limit: ${state.recoveryPolicy.productionS} s (${state.recoveryPolicy.source}${state.recoveryPolicy.acceptedBy ? `, ${state.recoveryPolicy.acceptedBy}` : ""}${state.recoveryPolicy.acceptedAtIso ? `, ${state.recoveryPolicy.acceptedAtIso}` : ""})`,
+  );
+  lines.push(`- Cleaning limit: ${state.recoveryPolicy.cleaningS} s`);
+  lines.push(
+    `- Clean production closes: ${recovery.overall.n} · p50 ${recovery.overall.p50 == null ? "—" : `${recovery.overall.p50.toFixed(1)} s`} · p90 ${recovery.overall.p90 == null ? "—" : `${recovery.overall.p90.toFixed(1)} s`}`,
+  );
+  lines.push(`- Active mode: ${state.mode}`);
   lines.push("");
   lines.push("## Doors");
   lines.push("");

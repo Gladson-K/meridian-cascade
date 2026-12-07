@@ -103,6 +103,31 @@ export interface Timers {
   recoveryS: Record<string, number>;
   recovering: Record<string, boolean>;
   baseline: Record<string, number>;
+  /** How long the door was open when the close armed recovery. */
+  recoveryOpenS: Record<string, number>;
+}
+
+export type OpsMode = "production" | "cleaning";
+
+export interface RecoveryEvent {
+  id: string;
+  doorId: string;
+  doorLabel: string;
+  startedAtS: number;
+  endedAtS: number;
+  durationS: number;
+  openS: number;
+  mode: OpsMode;
+  /** Production close, opened briefly, and returned without an overdue alarm. */
+  clean: boolean;
+}
+
+export interface RecoveryPolicy {
+  productionS: number;
+  cleaningS: number;
+  source: "default" | "accepted";
+  acceptedAtIso: string | null;
+  acceptedBy: string | null;
 }
 
 export interface SimState {
@@ -125,6 +150,9 @@ export interface SimState {
   alarms: Alarm[];
   history: Sample[];
   calibration: CalibrationState;
+  mode: OpsMode;
+  recoveryEvents: RecoveryEvent[];
+  recoveryPolicy: RecoveryPolicy;
   /** Interlock coil command the kit relay R1 would carry. */
   interlock: "PERMIT" | "INHIBIT";
   rng: number;

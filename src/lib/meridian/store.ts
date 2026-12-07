@@ -2,18 +2,23 @@ import { create } from "zustand";
 import { defaultChecks } from "./kit.ts";
 import { activeAlarms, step } from "./physics.ts";
 import { armScenario, toggleDoor } from "./scenarios.ts";
+import { proposeRecoveryLimit, scriptRecoveryCloses } from "./recovery.ts";
 import type {
   CalibrationRecord,
   CalibrationState,
   CheckItem,
   LedgerEntry,
+  OpsMode,
   ProbeId,
+  RecoveryPolicy,
   SimState,
 } from "./types.ts";
 
 const LEDGER_KEY = "mck1-ledger";
 const CHECK_KEY = "mck1-checks";
 const CALIBRATION_KEY = "mck1-calibration";
+const RECOVERY_KEY = "mck1-recovery-policy";
+const MODE_KEY = "mck1-mode";
 
 interface MeridianStore {
   sim: SimState;
@@ -22,6 +27,8 @@ interface MeridianStore {
   ledger: LedgerEntry[];
   checks: CheckItem[];
   calibration: CalibrationState;
+  recoveryPolicy: RecoveryPolicy;
+  mode: OpsMode;
   scenarioId: string;
   setRunning: (running: boolean) => void;
   setSpeed: (speed: number) => void;
@@ -32,6 +39,10 @@ interface MeridianStore {
   toggleCheck: (id: string) => void;
   saveCalibration: (probeId: ProbeId, record: CalibrationRecord) => void;
   clearCalibration: (probeId: ProbeId) => void;
+  setMode: (mode: OpsMode) => void;
+  acceptRecoveryLimit: (by: string) => void;
+  setRecoveryPolicy: (patch: { productionS?: number; cleaningS?: number; by?: string }) => void;
+  seedRecoveryHistory: () => void;
   hydrate: () => void;
 }
 
@@ -75,6 +86,14 @@ export const useMeridian = create<MeridianStore>((set, get) => ({
   ledger: [],
   checks: defaultChecks(),
   calibration: { primary: null, witness: null },
+  recoveryPolicy: {
+    productionS: 75,
+    cleaningS: 300,
+    source: "default",
+    acceptedAtIso: null,
+    acceptedBy: null,
+  },
+  mode: "production",
   scenarioId: "nominal",
   setRunning: (running) => set({ running }),
   setSpeed: (speed) => set({ speed }),
@@ -90,9 +109,9 @@ export const useMeridian = create<MeridianStore>((set, get) => ({
     set({ sim, ledger });
   },
   arm: (id) => {
-    const calibration = get().calibration;
+    const { calibration, recoveryPolicy, mode } = get();
     set({
-      sim: { ...armScenario(id), calibration },
+      sim: { ...armScenario(id), calibration, recoveryPolicy, mode },
       scenarioId: id,
       running: true,
     });
@@ -114,12 +133,43 @@ export const useMeridian = create<MeridianStore>((set, get) => ({
     const calibration = { ...get().calibration, [probeId]: null };
     set({ calibration, sim: { ...get().sim, calibration } });
   },
+  setMode: (mode) => set({ mode, sim: { ...get().sim, mode } }),
+  acceptRecoveryLimit: (by) => {
+    const proposal = proposeRecoveryLimit(get().sim.recoveryEvents);
+    if (!proposal) return;
+    const policy: RecoveryPolicy = {
+      ...get().recoveryPolicy,
+      productionS: proposal.suggestedS,
+      cleaningS: Math.max(get().recoveryPolicy.cleaningS, proposal.suggestedS * 4),
+      source: "accepted",
+      acceptedAtIso: new Date().toISOString(),
+      acceptedBy: by.trim() || "unattributed",
+    };
+    set({ recoveryPolicy: policy, sim: { ...get().sim, recoveryPolicy: policy } });
+  },
+  seedRecoveryHistory: () => {
+    set({ sim: scriptRecoveryCloses(get().sim, "a-h", 10) });
+  },
+  setRecoveryPolicy: ({ productionS, cleaningS, by }) => {
+    const previous = get().recoveryPolicy;
+    const policy: RecoveryPolicy = {
+      ...previous,
+      productionS: clampLimit(productionS ?? previous.productionS),
+      cleaningS: clampLimit(cleaningS ?? previous.cleaningS),
+      source: "accepted",
+      acceptedAtIso: new Date().toISOString(),
+      acceptedBy: by?.trim() || previous.acceptedBy || "unattributed",
+    };
+    set({ recoveryPolicy: policy, sim: { ...get().sim, recoveryPolicy: policy } });
+  },
   hydrate: () => {
     if (typeof localStorage === "undefined") return;
     try {
       const ledgerRaw = localStorage.getItem(LEDGER_KEY);
       const checkRaw = localStorage.getItem(CHECK_KEY);
       const calibrationRaw = localStorage.getItem(CALIBRATION_KEY);
+      const policyRaw = localStorage.getItem(RECOVERY_KEY);
+      const modeRaw = localStorage.getItem(MODE_KEY);
       const ledger = ledgerRaw ? (JSON.parse(ledgerRaw) as LedgerEntry[]) : null;
       const saved = checkRaw ? (JSON.parse(checkRaw) as { id: string; done: boolean }[]) : null;
       const checks = defaultChecks().map((item) => ({
@@ -127,11 +177,15 @@ export const useMeridian = create<MeridianStore>((set, get) => ({
         done: saved?.find((row) => row.id === item.id)?.done ?? false,
       }));
       const calibration = parseCalibration(calibrationRaw);
+      const recoveryPolicy = parsePolicy(policyRaw);
+      const mode = modeRaw === "cleaning" ? "cleaning" : "production";
       set({
         ledger: Array.isArray(ledger) ? ledger.slice(0, 200) : [],
         checks,
         calibration,
-        sim: { ...get().sim, calibration },
+        recoveryPolicy,
+        mode,
+        sim: { ...get().sim, calibration, recoveryPolicy, mode },
       });
     } catch {
       set({ checks: defaultChecks() });
@@ -143,6 +197,8 @@ export function persistMeridian(
   ledger: LedgerEntry[],
   checks: CheckItem[],
   calibration: CalibrationState,
+  recoveryPolicy: RecoveryPolicy,
+  mode: OpsMode,
 ) {
   try {
     localStorage.setItem(LEDGER_KEY, JSON.stringify(ledger));
@@ -151,8 +207,38 @@ export function persistMeridian(
       JSON.stringify(checks.map((item) => ({ id: item.id, done: item.done }))),
     );
     localStorage.setItem(CALIBRATION_KEY, JSON.stringify(calibration));
+    localStorage.setItem(RECOVERY_KEY, JSON.stringify(recoveryPolicy));
+    localStorage.setItem(MODE_KEY, mode);
   } catch {
     /* private mode */
+  }
+}
+
+function clampLimit(value: number): number {
+  if (!Number.isFinite(value)) return 75;
+  return Math.max(5, Math.min(3600, Math.round(value)));
+}
+
+function parsePolicy(raw: string | null): RecoveryPolicy {
+  const fallback: RecoveryPolicy = {
+    productionS: 75,
+    cleaningS: 300,
+    source: "default",
+    acceptedAtIso: null,
+    acceptedBy: null,
+  };
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw) as Partial<RecoveryPolicy>;
+    return {
+      productionS: clampLimit(Number(parsed.productionS ?? fallback.productionS)),
+      cleaningS: clampLimit(Number(parsed.cleaningS ?? fallback.cleaningS)),
+      source: parsed.source === "accepted" ? "accepted" : "default",
+      acceptedAtIso: parsed.acceptedAtIso ?? null,
+      acceptedBy: parsed.acceptedBy ?? null,
+    };
+  } catch {
+    return fallback;
   }
 }
 

@@ -1,6 +1,7 @@
 import { fitProbe, simulatedPoints } from "./calibration.ts";
 import { activeAlarms, runSeconds } from "./physics.ts";
-import { armScenario, toggleDoor } from "./scenarios.ts";
+import { proposeRecoveryLimit, recoveryStats, scriptRecoveryCloses } from "./recovery.ts";
+import { armScenario, setDoor, toggleDoor } from "./scenarios.ts";
 import { step } from "./physics.ts";
 
 export interface Challenge {
@@ -92,6 +93,33 @@ export function runAcceptance(): Challenge[] {
     detail: `Residual ${badFit.maxResidualPa.toFixed(1)} Pa · probe blocked, not averaged`,
   });
 
+  const closes = scriptRecoveryCloses(armScenario("nominal"), "a-h", 10);
+  const closeStats = recoveryStats(closes.recoveryEvents);
+  const proposal = proposeRecoveryLimit(closes.recoveryEvents);
+  const tight =
+    closeStats.overall.p50 != null &&
+    closeStats.overall.p90 != null &&
+    Math.abs(closeStats.overall.p90 - closeStats.overall.p50) /
+      Math.max(1, closeStats.overall.p50) <=
+      0.15;
+  out.push({
+    id: "recovery-p90",
+    title: "Ten clean closes",
+    pass: closeStats.overall.n >= 10 && proposal != null && tight,
+    detail: `n ${closeStats.overall.n} · p50 ${fmt(closeStats.overall.p50)} s · p90 ${fmt(closeStats.overall.p90)} s · propose ${proposal ? proposal.suggestedS : "—"} s`,
+  });
+
+  const cleaning = { ...closes, mode: "cleaning" as const };
+  const cleaningClose = runSeconds(step(setDoor(cleaning, "a-h", true)), 6);
+  const cleaningDone = runSeconds(step(setDoor(cleaningClose, "a-h", false)), 150);
+  const productionN = recoveryStats(cleaningDone.recoveryEvents).overall.n;
+  out.push({
+    id: "recovery-cleaning",
+    title: "Cleaning close stays out",
+    pass: productionN === closeStats.overall.n,
+    detail: `production samples still ${productionN} after a cleaning close`,
+  });
+
   let ajar = runSeconds(armScenario("door-ajar"), 50);
   const dwell = activeAlarms(ajar).some((a) => a.rule === "dwell-a-h");
   ajar = step(toggleDoor(ajar, "a-h"));
@@ -103,4 +131,8 @@ export function runAcceptance(): Challenge[] {
   });
 
   return out;
+}
+
+function fmt(value: number | null): string {
+  return value == null ? "—" : value.toFixed(1);
 }

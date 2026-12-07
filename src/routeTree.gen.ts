@@ -14,6 +14,7 @@ import { Route as CalibrationRouteImport } from './routes/calibration'
 import { Route as KitRouteImport } from './routes/kit'
 import { Route as LabRouteImport } from './routes/lab'
 import { Route as LedgerRouteImport } from './routes/ledger'
+import { Route as RecoveryRouteImport } from './routes/recovery'
 import { Route as RoadmapRouteImport } from './routes/roadmap'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +42,11 @@ const LedgerRoute = LedgerRouteImport.update({
   path: '/ledger',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RecoveryRoute = RecoveryRouteImport.update({
+  id: '/recovery',
+  path: '/recovery',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RoadmapRoute = RoadmapRouteImport.update({
   id: '/roadmap',
   path: '/roadmap',
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/kit': typeof KitRoute
   '/lab': typeof LabRoute
   '/ledger': typeof LedgerRoute
+  '/recovery': typeof RecoveryRoute
   '/roadmap': typeof RoadmapRoute
 }
 export interface FileRoutesByTo {
@@ -61,6 +68,7 @@ export interface FileRoutesByTo {
   '/kit': typeof KitRoute
   '/lab': typeof LabRoute
   '/ledger': typeof LedgerRoute
+  '/recovery': typeof RecoveryRoute
   '/roadmap': typeof RoadmapRoute
 }
 export interface FileRoutesById {
@@ -70,15 +78,37 @@ export interface FileRoutesById {
   '/kit': typeof KitRoute
   '/lab': typeof LabRoute
   '/ledger': typeof LedgerRoute
+  '/recovery': typeof RecoveryRoute
   '/roadmap': typeof RoadmapRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/calibration' | '/kit' | '/lab' | '/ledger' | '/roadmap'
+  fullPaths:
+    | '/'
+    | '/calibration'
+    | '/kit'
+    | '/lab'
+    | '/ledger'
+    | '/recovery'
+    | '/roadmap'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/calibration' | '/kit' | '/lab' | '/ledger' | '/roadmap'
+  to:
+    | '/'
+    | '/calibration'
+    | '/kit'
+    | '/lab'
+    | '/ledger'
+    | '/recovery'
+    | '/roadmap'
   id:
-    '__root__' | '/' | '/calibration' | '/kit' | '/lab' | '/ledger' | '/roadmap'
+    | '__root__'
+    | '/'
+    | '/calibration'
+    | '/kit'
+    | '/lab'
+    | '/ledger'
+    | '/recovery'
+    | '/roadmap'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -87,6 +117,7 @@ export interface RootRouteChildren {
   KitRoute: typeof KitRoute
   LabRoute: typeof LabRoute
   LedgerRoute: typeof LedgerRoute
+  RecoveryRoute: typeof RecoveryRoute
   RoadmapRoute: typeof RoadmapRoute
 }
 
@@ -127,6 +158,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LedgerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/recovery': {
+      id: '/recovery'
+      path: '/recovery'
+      fullPath: '/recovery'
+      preLoaderRoute: typeof RecoveryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/roadmap': {
       id: '/roadmap'
       path: '/roadmap'
@@ -143,6 +181,7 @@ const rootRouteChildren: RootRouteChildren = {
   KitRoute: KitRoute,
   LabRoute: LabRoute,
   LedgerRoute: LedgerRoute,
+  RecoveryRoute: RecoveryRoute,
   RoadmapRoute: RoadmapRoute,
 }
 export const routeTree = rootRouteImport

@@ -1,6 +1,15 @@
 import { correctPressure, isQuarantined } from "./calibration.ts";
 import { DT, LIMITS } from "./limits.ts";
-import type { Alarm, Door, Sample, SimState, Timers, Zone, ZoneId } from "./types.ts";
+import type {
+  Alarm,
+  Door,
+  RecoveryEvent,
+  Sample,
+  SimState,
+  Timers,
+  Zone,
+  ZoneId,
+} from "./types.ts";
 
 const ATM = 101_325;
 const ZONE_ORDER: ZoneId[] = ["corridor", "gown", "airlock", "highcare"];
@@ -44,6 +53,7 @@ function emptyTimers(): Timers {
     recoveryS: { "c-g": 0, "g-a": 0, "a-h": 0 },
     recovering: { "c-g": false, "g-a": false, "a-h": false },
     baseline: { "c-g": 10, "g-a": 11, "a-h": 12 },
+    recoveryOpenS: { "c-g": 0, "g-a": 0, "a-h": 0 },
   };
 }
 
@@ -118,6 +128,15 @@ export function createInitialState(): SimState {
     alarms: [],
     history: [],
     calibration: { primary: null, witness: null },
+    mode: "production",
+    recoveryEvents: [],
+    recoveryPolicy: {
+      productionS: LIMITS.recoveryLimitS,
+      cleaningS: 300,
+      source: "default",
+      acceptedAtIso: null,
+      acceptedBy: null,
+    },
     interlock: "PERMIT",
     rng: 0x1a2b3c4d,
   };
@@ -240,6 +259,7 @@ function hold(current: number, condition: boolean): number {
 
 function evaluate(state: SimState): SimState {
   const timers = structuredClone(state.timers) as Timers;
+  let recoveryEvents = state.recoveryEvents;
   const doors = state.doors;
   const z = state.zones;
   const gA = doors.find((d) => d.id === "g-a")!;
@@ -256,6 +276,24 @@ function evaluate(state: SimState): SimState {
       timers.recoveryS[door.id] = (timers.recoveryS[door.id] ?? 0) + DT;
       const frozen = timers.baseline[door.id] ?? dp;
       if (dp >= frozen - LIMITS.recoveryBandPa && dp >= LIMITS.thinStepPa) {
+        const durationS = timers.recoveryS[door.id] ?? 0;
+        const openS = timers.recoveryOpenS[door.id] ?? 0;
+        const clean =
+          state.mode === "production" &&
+          openS < LIMITS.dwellWatchS &&
+          durationS < state.recoveryPolicy.productionS;
+        const event: RecoveryEvent = {
+          id: `${door.id}-${Math.round(state.t)}`,
+          doorId: door.id,
+          doorLabel: door.label,
+          startedAtS: state.t - durationS,
+          endedAtS: state.t,
+          durationS,
+          openS,
+          mode: state.mode,
+          clean,
+        };
+        recoveryEvents = [...recoveryEvents, event].slice(-200);
         timers.recovering[door.id] = false;
         timers.recoveryS[door.id] = 0;
         timers.baseline[door.id] = dp;
@@ -344,12 +382,16 @@ function evaluate(state: SimState): SimState {
       });
     }
     const rec = timers.recoveryS[door.id] ?? 0;
-    if (timers.recovering[door.id] && rec >= LIMITS.recoveryLimitS) {
+    const limitS =
+      state.mode === "cleaning"
+        ? state.recoveryPolicy.cleaningS
+        : state.recoveryPolicy.productionS;
+    if (timers.recovering[door.id] && rec >= limitS) {
       alarms.push({
         rule: `recovery-${door.id}`,
         severity: "major",
         title: `Recovery overdue · ${door.label}`,
-        detail: `Differential has not returned within ${LIMITS.recoveryLimitS} s of the door closing.`,
+        detail: `Differential has not returned within ${limitS} s of the door closing (${state.mode} limit).`,
         active: true,
         heldS: rec,
       });
@@ -438,7 +480,7 @@ function evaluate(state: SimState): SimState {
   const interlock: SimState["interlock"] =
     timers.dualS >= LIMITS.dualDoorHoldS || timers.reversalS >= LIMITS.reversalHoldS ? "INHIBIT" : "PERMIT";
 
-  return { ...state, timers, alarms, stress, interlock };
+  return { ...state, timers, alarms, stress, interlock, recoveryEvents };
 }
 
 function sampleOf(state: SimState): Sample {
@@ -464,6 +506,7 @@ export function step(prev: SimState): SimState {
     const closing = door.wasOpen && !door.open;
     const opening = !door.wasOpen && door.open;
     if (closing) {
+      timers.recoveryOpenS[door.id] = timers.dwellS[door.id] ?? 0;
       const frozen = timers.baseline[door.id] ?? 10;
       timers.baseline[door.id] = frozen > 1 ? frozen : 10;
       timers.recovering[door.id] = true;

@@ -7,6 +7,7 @@ const NAV = [
   { to: "/", label: "Deck" },
   { to: "/lab", label: "Lab" },
   { to: "/calibration", label: "Calibration" },
+  { to: "/recovery", label: "Recovery" },
   { to: "/ledger", label: "Ledger" },
   { to: "/kit", label: "Kit" },
   { to: "/roadmap", label: "Versions" },
