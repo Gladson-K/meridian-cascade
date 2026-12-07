@@ -78,7 +78,7 @@ export const VERSIONS: VersionSpec[] = [
   {
     id: "V3",
     name: "Recovery SOP",
-    status: "specified",
+    status: "implemented",
     intent:
       "Recovery time is usually a number copied from a design document. V3 measures it. Every door close freezes the pre-open differential and records how long the step takes to return. After enough clean closes, the console proposes a limit. Alarm delay stops being a guess.",
     features: [
