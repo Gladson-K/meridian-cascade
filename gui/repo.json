@@ -1,0 +1,23 @@
+{
+  "name": "Meridian Cascade",
+  "slug": "Meridian_Cascade_WP",
+  "repo": "https://github.com/Gladson-K/meridian-cascade",
+  "tagline": "Cascade workflow web app",
+  "description": "React/Vite frontend with migrations and engineering artifacts.",
+  "version": "1.0.0",
+  "stack": [
+    "React",
+    "TypeScript",
+    "Vite"
+  ],
+  "safety": null,
+  "checks": [
+    "npm run build",
+    "npm run lint",
+    "npm test"
+  ],
+  "links": {
+    "Repository": "https://github.com/Gladson-K/meridian-cascade"
+  },
+  "footer": "Read-only local console \u00b7 synthetic/demo data only"
+}
