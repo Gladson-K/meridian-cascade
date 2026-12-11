@@ -19,5 +19,14 @@
   "links": {
     "Repository": "https://github.com/Gladson-K/meridian-cascade"
   },
-  "footer": "Read-only local console \u00b7 synthetic/demo data only"
+  "footer": "Read-only local console · synthetic/demo data only",
+  "domain": "Engineering Systems",
+  "accent": "#9bc7ff",
+  "use_cases": [
+    "Demonstrate pressure-cascade and airlock interlock logic for culture rooms, Grade C suites, and high-care food lines.",
+    "Review commissioning and shift-ledger workflows before connecting real gateway hardware.",
+    "Use as a teaching or simulation console for pressure differentials, bypasses, and alarm acknowledgement behavior."
+  ],
+  "quick_start": "npm ci && npm run dev",
+  "models": []
 }
